@@ -37,28 +37,37 @@ El panel queda en http://localhost:3000, con tu PostgreSQL local.
 
 ## Paso 2: Instalar Traccar en Windows
 
-> **Estado en esta PC (19-nov-2026):** Traccar **6.17.0 instalado** como servicio (inicio automático). El bloque de reenvío ya está en `traccar.xml`; queda un respaldo del original en `traccar.xml.original`. El usuario administrador está en `.env` (`TRACCAR_ADMIN_EMAIL` / `TRACCAR_ADMIN_PASSWORD`). Ya se probó el circuito completo con el simulador: `npm run gateway:sim -- --port 5015 --phone 201051000173`.
+> **Estado en esta PC (13-dic-2026):** la instalación de Traccar en `C:\Program Files\Traccar` quedó rota (sin servicio, sin `traccar.xml`, sin la carpeta `schema` y con el Java dañado). Se instaló Traccar 6.17.0 **portable** en `C:\Users\luism\traccar`, con su propio Java 21 en `jre\`, ya configurado contra la base `geocar` (esquema `traccar`, 52 tablas). Se probó el circuito completo con el simulador: posiciones en `traccar.tc_positions` y unidad «conectado · traccar» en el panel. **No es un servicio:** se arranca a mano desde esa carpeta con `jre\bin\java.exe -jar tracker-server.jar conf\traccar.xml`. Para que arranque solo con Windows, reinstalar con el instalador como administrador (pasos de abajo).
 
 1. Descarga **Traccar para Windows (64 bits)** desde https://www.traccar.org/download/. Es un `.zip` con un instalador.
 2. Ejecuta el instalador **como administrador**. Queda instalado como servicio de Windows llamado «Traccar», que arranca solo con la PC. Trae su propio Java; no hay que instalar nada más.
-3. Abre http://localhost:8082 y crea el usuario administrador de Traccar.
+3. **Todavía no** crees el usuario administrador: se crea en el paso 3, ya con la base en PostgreSQL. Si lo creas ahora, queda en la base H2 de fábrica y se pierde.
 
-Traccar usa su propia base interna; no toca tu PostgreSQL ni la base `geocar`.
+Traccar guarda sus datos en **la misma base `geocar`** que el panel, pero en su propio esquema `traccar` y con su propio usuario de PostgreSQL. Se configura en el paso 3. Detalle en [TRACCAR.md → Una sola base de datos](TRACCAR.md#una-sola-base-de-datos).
 
 ## Paso 3: Conectar Traccar con el panel
 
-1. En la carpeta del proyecto:
+1. Si `.env` no tiene `TRACCAR_DB_PASSWORD`, genera una clave y agrégala:
+   ```
+   node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"
+   ```
+2. Crea el usuario y el esquema `traccar` en la base `geocar` (una sola vez; repetirlo no rompe nada):
+   ```
+   npm run traccar:db
+   ```
+3. Imprime el bloque de configuración:
    ```
    npm run traccar:config
    ```
-   Imprime un bloque XML con el token de ingesta de tu `.env` ya puesto. **No lo compartas.**
-2. Abre como administrador `C:\Program Files\Traccar\conf\traccar.xml` (Bloc de notas → «Ejecutar como administrador» → Abrir).
-3. Pega el bloque **antes** de la línea `</properties>` y guarda.
-4. Reinicia el servicio en PowerShell como administrador:
+   Trae la conexión a la base, el token de ingesta y la clave de tu `.env` ya puestos. **No lo compartas.**
+4. Abre como administrador `C:\Program Files\Traccar\conf\traccar.xml` (Bloc de notas → «Ejecutar como administrador» → Abrir).
+5. **Borra** las 4 líneas `database.*` de fábrica (las de H2), pega el bloque **antes** de la línea `</properties>` y guarda.
+6. Reinicia el servicio en PowerShell como administrador:
    ```
    Restart-Service traccar
    ```
    O desde `services.msc` → Traccar → Reiniciar.
+7. Abre http://localhost:8082 y crea el usuario administrador de Traccar. Guárdalo en `.env` (`TRACCAR_ADMIN_EMAIL` / `TRACCAR_ADMIN_PASSWORD`).
 
 > **Puertos verificados en Traccar 6.17:** el protocolo `jt808` escucha en **5015** (posiciones) y `jt1078` en **5263** (video) sin configurar nada. En versiones anteriores de Traccar el JT808 se llamaba `huabao`. Si cambias un puerto, usa `jt808.port` o `jt1078.port`.
 
@@ -142,7 +151,8 @@ Cuando el piloto funcione, la misma configuración va a un VPS:
 
 Cambios respecto a la PC:
 - `DEVICE_SERVER_HOST` = el dominio; puertos 5015/5263 directos, sin túnel.
-- `forward.url` de Traccar apunta al panel por la red interna: `npm run traccar:config -- --panel-url http://api:3000`.
+- `forward.url` de Traccar apunta al panel y su base a PostgreSQL por la red interna: `npm run traccar:config -- --panel-url http://api:3000 --db-host postgres`.
+- Antes de arrancar Traccar, `npm run traccar:db` contra la base del VPS.
 - `SIMULATED_TELEMETRY=false`.
 
 Las cámaras ya programadas solo necesitan que les cambies el host. El paquete Docker del VPS (Traccar + panel + PostgreSQL + HTTPS) es el siguiente paso del ROADMAP.

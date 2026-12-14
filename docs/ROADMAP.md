@@ -65,8 +65,9 @@ Navegador ◄─HTTPS + WebSocket─► API Express ◄─► PostgreSQL / Redis
 - [x] Ingesta desde Traccar (`POST /ingest/traccar/position` y `/event`) con token compartido. Las posiciones reales mueven las unidades en el mapa; las alarmas crean alertas; los IDs desconocidos quedan «sin asignar».
 - [x] Simulador `npm run traccar:sim` y guía [TRACCAR.md](TRACCAR.md).
 - [x] Guía de piloto en PC con Traccar para Windows y túnel o reenvío de puertos ([PILOTO-LOCAL.md](PILOTO-LOCAL.md)), más `npm run traccar:config` y `npm run traccar:check`.
+- [x] Una sola base: Traccar guarda sus datos en `geocar`, esquema `traccar`, con su propio usuario (`npm run traccar:db`; ver [TRACCAR.md](TRACCAR.md#una-sola-base-de-datos)).
 - [ ] Confirmar con Traccar real la forma del JSON de reenvío y el puerto de video.
-- [ ] Paquete Docker para el VPS (Traccar + panel + PostgreSQL + HTTPS).
+- [ ] Paquete Docker para el VPS (Traccar + panel + PostgreSQL + HTTPS). Traccar usa el mismo PostgreSQL y la misma base que el panel, en el esquema `traccar`; no lleva base H2 ni contenedor de base propio.
 - [ ] WebSocket en lugar del polling del mapa.
 - [ ] Video JT/T 1078 dentro del panel (Fase 3).
 

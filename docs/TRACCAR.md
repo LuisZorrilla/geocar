@@ -9,7 +9,7 @@ Dashcam ──WiFi/Ethernet──► Starlink Mini ──internet──► VPS
 ```
 
 > **¿Piloto en tu PC antes del VPS?** Sigue [PILOTO-LOCAL.md](PILOTO-LOCAL.md). Herramientas:
-> `npm run traccar:config` imprime el bloque de `traccar.xml` con tu token; `npm run traccar:check` diagnostica panel, Traccar, puertos y acceso desde internet.
+> `npm run traccar:db` prepara la base para Traccar; `npm run traccar:config` imprime el bloque de `traccar.xml` con tu token y la conexión a la base; `npm run traccar:check` diagnostica panel, Traccar, puertos y acceso desde internet.
 
 La configuración se hace en **4 lugares**. El panel muestra los datos exactos de cada paso en
 **Configuración de Cámaras → Conexión (Starlink → servidor)**.
@@ -46,9 +46,23 @@ Cámaras y OBD-II usan **TCP**: un túnel de VS Code (`*.devtunnels.ms`, solo HT
 
 **Firewall del VPS:** abrir `5015/TCP`, `5263/TCP`, `5027/TCP` (OBD-II Teltonika, ver `docs/OBD-II.md`), `5055/TCP` (celulares con Traccar Client, ver `docs/SMARTPHONE.md`) y `443/TCP`. El puerto `3000` del panel y el `8082` de Traccar **no** se exponen a internet.
 
-## 2. Traccar: reenvío al panel (`traccar.xml`)
+## 2. Traccar: base de datos y reenvío al panel (`traccar.xml`)
+
+Antes de arrancar Traccar por primera vez, crea su usuario y su esquema en la base del panel (ver [Una sola base de datos](#una-sola-base-de-datos)):
+
+```
+npm run traccar:db
+```
+
+En `traccar.xml`, **reemplaza** las 4 líneas `database.*` de fábrica (H2) y agrega el reenvío. `npm run traccar:config -- --panel-url http://api:3000 --db-host postgres` imprime este bloque con los valores reales:
 
 ```xml
+<!-- Base: la misma del panel, esquema "traccar" -->
+<entry key='database.driver'>org.postgresql.Driver</entry>
+<entry key='database.url'>jdbc:postgresql://postgres:5432/geocar</entry>
+<entry key='database.user'>traccar</entry>
+<entry key='database.password'>TU_TRACCAR_DB_PASSWORD</entry>
+
 <!-- Posiciones → panel -->
 <entry key='forward.url'>http://api:3000/ingest/traccar/position</entry>
 <entry key='forward.type'>json</entry>
@@ -60,7 +74,7 @@ Cámaras y OBD-II usan **TCP**: un túnel de VS Code (`*.devtunnels.ms`, solo HT
 <entry key='event.forward.header'>Authorization: Bearer TU_INGEST_TOKEN</entry>
 ```
 
-- `api:3000` es el nombre del contenedor del panel en la red interna de Docker. Si Traccar y el panel corren en el mismo host sin Docker, usar `http://localhost:3000`.
+- `api:3000` y `postgres` son los nombres de los contenedores del panel y de PostgreSQL en la red interna de Docker. Si todo corre en el mismo host sin Docker, usar `http://localhost:3000` y `localhost`.
 - En versiones viejas de Traccar, en lugar de `forward.type=json` se usa `<entry key='forward.json'>true</entry>`.
 - **Alta de cada equipo en Traccar:** Dispositivos → Agregar. El campo **Identificador** debe ser igual al **ID de terminal** que muestra el panel.
 
@@ -93,6 +107,21 @@ Ejemplo Jimi, reportado en el foro de Traccar (verificar en el manual del modelo
 ```
 SERVER,1,flota.midominio.com,5015,0#
 ```
+
+## Una sola base de datos
+
+Todo queda en la base `geocar` de PostgreSQL, separado por esquema:
+
+| Esquema | Dueño | Contenido |
+|---|---|---|
+| `public` | panel GeoCar | empresas, usuarios, unidades, choferes, viajes, alertas, posiciones recibidas, facturación… (migraciones en `server/db/migrations`) |
+| `traccar` | usuario `traccar` | tablas `tc_*` de Traccar (equipos, posiciones crudas, eventos, usuarios de Traccar) y `databasechangelog*` de Liquibase |
+
+- `npm run traccar:db` crea el usuario `traccar` (clave `TRACCAR_DB_PASSWORD` de `.env`) y el esquema `traccar`, y fija su `search_path` en `traccar`. Así, Traccar crea y actualiza sus tablas ahí sin tocar las del panel. Ese usuario no tiene permisos sobre `public`.
+- El panel **no lee** las tablas de Traccar: sigue recibiendo los datos por el reenvío HTTP. Cada esquema evoluciona por su cuenta.
+- **Respaldo:** un solo `pg_dump -U postgres -d geocar` incluye los dos esquemas.
+- `npm run db:reset` borra solo las tablas del panel: el esquema `traccar` queda intacto.
+- Consultas: `psql -U postgres -d geocar`, luego `\dt traccar.*` o `\dt public.*`.
 
 ## Verificación
 

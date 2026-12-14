@@ -18,6 +18,7 @@
     "traccar:sim": "tsx scripts/traccar-sim.ts",
     "phone:sim": "tsx scripts/phone-sim.ts",
     "traccar:config": "tsx scripts/traccar-config.ts",
+    "traccar:db": "tsx scripts/traccar-db.ts",
     "traccar:check": "tsx scripts/traccar-check.ts"
   },
   "dependencies": {
