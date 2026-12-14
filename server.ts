@@ -1848,6 +1848,32 @@ async function startServer() {
     console.log(`Vigilant GeoCar listening on http://localhost:${PORT}`);
   });
 
+  // Traccar may come back with an empty database (new install, move to PostgreSQL). Its devices are
+  // re-created from the panel, otherwise Traccar answers "Unknown device" and drops every position.
+  const resyncTraccarDevices = async () => {
+    if (!traccar.isTraccarConfigured()) return;
+    const { phones, obd } = fleetStore.listTraccarProvisioned();
+    const items = [
+      ...phones.map((p) => ({ kind: 'phone' as const, id: p.driverId, uniqueId: p.identifier, name: `Celular · ${p.name}`, traccarId: p.traccarId })),
+      ...obd.map((o) => ({ kind: 'obd' as const, id: o.deviceId, uniqueId: o.imei, name: `${o.unitCode} OBD`, traccarId: o.traccarId })),
+    ];
+    let created = 0;
+    for (const item of items) {
+      const existing = await traccar.findDevice(item.uniqueId);
+      if (existing) {
+        if (existing.id !== item.traccarId) fleetStore.setTraccarId(item.kind, item.id, existing.id);
+        continue;
+      }
+      const t = await traccar.ensureDevice({ uniqueId: item.uniqueId, name: item.name });
+      fleetStore.setTraccarId(item.kind, item.id, t.id);
+      created++;
+    }
+    if (items.length) console.log(`[traccar] ${items.length} equipos verificados en Traccar; ${created} vueltos a dar de alta.`);
+  };
+  resyncTraccarDevices().catch((err) =>
+    console.warn('[traccar] No se pudieron verificar los equipos en Traccar (¿está apagado?):', err instanceof Error ? err.message : err)
+  );
+
   // Save buffered GPS positions before exiting (docker stop / systemd send SIGTERM).
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     process.once(signal, () => {

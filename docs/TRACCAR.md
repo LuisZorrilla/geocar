@@ -123,6 +123,14 @@ Todo queda en la base `geocar` de PostgreSQL, separado por esquema:
 - `npm run db:reset` borra solo las tablas del panel: el esquema `traccar` queda intacto.
 - Consultas: `psql -U postgres -d geocar`, luego `\dt traccar.*` o `\dt public.*`.
 
+### Si Traccar arranca con la base vacía
+
+Pasa al instalarlo de nuevo, al pasar de H2 a PostgreSQL o al montarlo en otro servidor. Traccar no conoce ningún equipo, rechaza todo lo que le llega y en `logs/tracker-server.log` aparece `Unknown device - <identificador>`. En el celular, Traccar Client sigue reintentando, pero en el panel no se mueve nada.
+
+- **Celulares y equipos OBD-II:** el panel los vuelve a dar de alta solo **cada vez que arranca** (solo los que ya había dado de alta antes). Basta con reiniciar el panel *después* de que Traccar esté corriendo. En la consola del panel aparece `[traccar] N equipos verificados en Traccar; M vueltos a dar de alta.`. Si Traccar estaba apagado, sale un aviso y no se cambia nada.
+- **Cámaras:** se cargan a mano en Traccar (Dispositivos → Agregar, Identificador = ID de terminal), igual que en la primera instalación.
+- Hay que crear de nuevo el usuario administrador de Traccar con los datos de `TRACCAR_ADMIN_*` de `.env`, porque el panel lo usa para dar de alta los equipos.
+
 ## Verificación
 
 1. En el panel, la fila del equipo pasa a **Conectado** con fuente **Traccar**, y la unidad se mueve en **Monitoreo en Vivo**.

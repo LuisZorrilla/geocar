@@ -2574,6 +2574,32 @@ class FleetStore {
     this.persistSoon();
   }
 
+  /** Phones and OBD trackers the panel already created in Traccar (they have a traccarId). */
+  listTraccarProvisioned(): {
+    phones: { driverId: string; identifier: string; name: string; traccarId: number }[];
+    obd: { deviceId: string; imei: string; unitCode: string; traccarId: number }[];
+  } {
+    const phones = this.state.drivers.flatMap((d) =>
+      d.phoneTracker?.traccarId ? [{ driverId: d.id, identifier: d.phoneTracker.identifier, name: d.name, traccarId: d.phoneTracker.traccarId }] : []
+    );
+    const obd = this.state.devices.flatMap((d) =>
+      d.role === 'telemetria' && d.traccarId && d.imei ? [{ deviceId: d.id, imei: d.imei, unitCode: d.unitCode, traccarId: d.traccarId }] : []
+    );
+    return { phones, obd };
+  }
+
+  /** Only updates the Traccar id; the onboarding status stays as it is. */
+  setTraccarId(kind: 'phone' | 'obd', id: string, traccarId: number) {
+    if (kind === 'phone') {
+      const t = this.state.drivers.find((d) => d.id === id)?.phoneTracker;
+      if (t) t.traccarId = traccarId;
+    } else {
+      const dev = this.state.devices.find((d) => d.id === id);
+      if (dev) dev.traccarId = traccarId;
+    }
+    this.persistSoon();
+  }
+
   getDriverPhone(tenantId: string, driverId: string, allowAllTenants = false): Driver {
     return this.phoneDriver(tenantId, driverId, allowAllTenants);
   }
